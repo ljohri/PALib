@@ -1,5 +1,5 @@
 [project]
-name = "palib"
+name = "rr-palib"
 version = "0.1.0"
 description = "Python client for The Reasoning Room / Portfolio Adviser market data API"
 readme = "README.md"

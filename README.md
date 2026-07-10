@@ -4,12 +4,18 @@ Python client for **The Reasoning Room** Portfolio Adviser market data API.
 
 Public repo: [github.com/ljohri/PALib](https://github.com/ljohri/PALib)
 
-Install from PyPI (once published):
+Install from PyPI:
 
 ```bash
-pip install palib
+pip install rr-palib
 # optional DataFrame helper
-pip install palib[pandas]
+pip install rr-palib[pandas]
+```
+
+Import remains `palib`:
+
+```python
+from palib import Client
 ```
 
 From a clone (editable):
@@ -74,9 +80,13 @@ with Client(api_key="rr_live_...") as client:
 
 ## Publish to PyPI
 
+Distribution name is **`rr-palib`** (not `palib` — that name is blocked on PyPI).  
+Full monorepo runbook (uv workspace `dist/` path, TestPyPI, troubleshooting): see **`README_PALIB.md`** in the Portfolio Adviser repo.
+
 ```bash
-uv build
-uv publish   # or: twine upload dist/*
+# from portfolio_adviser monorepo root
+uv build --package rr-palib
+uv publish --token "$PYPI_TOKEN" dist/rr_palib-<version>*
 ```
 
 Bump `version` in `pyproject.toml` and `__version__` in `src/palib/__init__.py` before each release.
