@@ -95,6 +95,44 @@ class EodHistory:
         return pd.DataFrame(self.rows, columns=self.columns or None)
 
 
+@dataclass(frozen=True)
+class MacroMetric:
+    """One metric inside a macro snapshot."""
+
+    value: float | None
+    change_pct: float | None = None
+    source: str | None = None
+    stale: bool = False
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> MacroMetric:
+        if not data:
+            return cls(value=None, stale=True)
+        return cls(
+            value=_optional_float(data.get("value")),
+            change_pct=_optional_float(data.get("change_pct")),
+            source=data.get("source"),
+            stale=bool(data.get("stale", False)),
+        )
+
+
+@dataclass
+class MacroSnapshot:
+    """`GET /api/market/macro/snapshot` response."""
+
+    as_of: str | None
+    metrics: dict[str, MacroMetric]
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> MacroSnapshot:
+        raw_metrics = data.get("metrics") or {}
+        metrics = {
+            key: MacroMetric.from_dict(val if isinstance(val, dict) else None)
+            for key, val in raw_metrics.items()
+        }
+        return cls(as_of=data.get("as_of"), metrics=metrics)
+
+
 def _optional_float(value: Any) -> float | None:
     if value is None:
         return None

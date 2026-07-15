@@ -2,13 +2,15 @@
 
 from .client import Client
 from .errors import APIError, AuthenticationError, NotFoundError, RateLimitError
-from .models import EodHistory, Ticker, UniversePage
+from .models import EodHistory, MacroMetric, MacroSnapshot, Ticker, UniversePage
 
 __all__ = [
     "APIError",
     "AuthenticationError",
     "Client",
     "EodHistory",
+    "MacroMetric",
+    "MacroSnapshot",
     "NotFoundError",
     "RateLimitError",
     "Ticker",

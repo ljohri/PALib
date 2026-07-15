@@ -105,6 +105,39 @@ def test_get_eod(client: Client) -> None:
 
 
 @respx.mock
+def test_get_macro_snapshot(client: Client) -> None:
+    respx.get(f"{BASE}/api/market/macro/snapshot").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "as_of": "2026-07-14T12:00:00+00:00",
+                "metrics": {
+                    "treasury_10y": {
+                        "value": 4.62,
+                        "change_pct": 0.09,
+                        "source": "fred",
+                    },
+                    "vix": {"value": 17.16, "change_pct": 8.85, "source": "fmp"},
+                    "gold": {"value": 4028.0, "change_pct": 0.01, "source": "fmp"},
+                    "oil": {"value": 79.69, "change_pct": -0.57, "source": "fmp"},
+                    "btc": {
+                        "value": 61976.74,
+                        "change_pct": -2.34,
+                        "source": "tiingo",
+                        "stale": True,
+                    },
+                },
+            },
+        )
+    )
+    snap = client.get_macro_snapshot()
+    assert snap.as_of == "2026-07-14T12:00:00+00:00"
+    assert snap.metrics["vix"].value == 17.16
+    assert snap.metrics["btc"].stale is True
+    assert snap.metrics["treasury_10y"].source == "fred"
+
+
+@respx.mock
 def test_unknown_ticker(client: Client) -> None:
     respx.get(f"{BASE}/api/market/eod/ZZZZ").mock(
         return_value=httpx.Response(404, json={"detail": {"error": "unknown_ticker"}})

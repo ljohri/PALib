@@ -15,7 +15,7 @@ from .errors import (
     RateLimitError,
     ValidationError,
 )
-from .models import EodHistory, Ticker, UniversePage
+from .models import EodHistory, MacroSnapshot, Ticker, UniversePage
 
 DEFAULT_BASE_URL = "https://api.thereasoningroom.com"
 Direction = Literal["back", "forward"]
@@ -145,6 +145,13 @@ class Client:
             params["date"] = date
         data = self._request("GET", f"/api/market/eod/{sym}", params=params)
         return EodHistory.from_dict(data)
+
+    # ── macro snapshot ────────────────────────────────────────────────────
+
+    def get_macro_snapshot(self) -> MacroSnapshot:
+        """Latest macro metrics (10Y Treasury, VIX, gold, oil, Bitcoin)."""
+        data = self._request("GET", "/api/market/macro/snapshot")
+        return MacroSnapshot.from_dict(data)
 
     # ── HTTP ──────────────────────────────────────────────────────────────
 

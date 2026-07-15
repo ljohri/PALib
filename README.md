@@ -62,6 +62,10 @@ with Client(api_key="rr_live_...") as client:
     hist = client.get_eod("AAPL", days=20)
     print(hist.anchor_date, hist.market_cap_b, len(hist.rows))
 
+    # Macro snapshot — 10Y / VIX / gold / oil / BTC
+    macro = client.get_macro_snapshot()
+    print(macro.as_of, macro.metrics["vix"].value, macro.metrics["btc"].stale)
+
     # Optional pandas
     df = hist.to_dataframe()  # requires palib[pandas]
 ```
