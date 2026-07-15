@@ -4,7 +4,7 @@ Python client for **The Reasoning Room** Portfolio Adviser market data API.
 
 Public repo: [github.com/ljohri/PALib](https://github.com/ljohri/PALib)
 
-Install from PyPI:
+## Install
 
 ```bash
 pip install rr-palib
@@ -26,6 +26,17 @@ cd PALib
 uv pip install -e ".[dev,pandas]"
 ```
 
+## Documentation and examples
+
+| Resource | Description |
+|----------|-------------|
+| [`docs/index.md`](docs/index.md) | Documentation home |
+| [`docs/getting-started.md`](docs/getting-started.md) | Install, env vars, `base_url` rules |
+| [`docs/api/client.md`](docs/api/client.md) | Full `Client` method reference |
+| [`docs/api/models.md`](docs/api/models.md) | Response models |
+| [`docs/api/errors.md`](docs/api/errors.md) | Exception hierarchy |
+| [`examples/`](examples/) | Runnable scripts for each API |
+
 ## Auth
 
 Create an API key in the Portfolio Adviser web app: **Settings → Developer**. Keys look like `rr_live_…`.
@@ -41,7 +52,8 @@ client = Client(api_key="rr_live_...")
 client = Client()
 ```
 
-Default base URL: `https://api.thereasoningroom.com`.
+Default base URL: `https://api.thereasoningroom.com`.  
+`base_url` must be an **origin only** (no `/api/...` path) — see [getting started](docs/getting-started.md).
 
 ## Usage
 
@@ -49,25 +61,15 @@ Default base URL: `https://api.thereasoningroom.com`.
 from palib import Client
 
 with Client(api_key="rr_live_...") as client:
-    # One page of the universe (includes market_cap_b snapshot)
     page = client.list_universe(limit=100, q="AA")
     for t in page:
         print(t.ticker, t.market_cap_b)
 
-    # Walk all tickers
-    for t in client.iter_universe(active=True):
-        ...
-
-    # EOD history — days = trading rows, not calendar days
     hist = client.get_eod("AAPL", days=20)
     print(hist.anchor_date, hist.market_cap_b, len(hist.rows))
 
-    # Macro snapshot — 10Y / VIX / gold / oil / BTC
     macro = client.get_macro_snapshot()
-    print(macro.as_of, macro.metrics["vix"].value, macro.metrics["btc"].stale)
-
-    # Optional pandas
-    df = hist.to_dataframe()  # requires palib[pandas]
+    print(macro.as_of, macro.metrics["vix"].value)
 ```
 
 `market_cap_b` is the **latest** universe snapshot from the API (not historical per EOD date).
@@ -78,9 +80,18 @@ with Client(api_key="rr_live_...") as client:
 |-----------|------|
 | `AuthenticationError` | Missing/invalid key, 401/403 |
 | `NotFoundError` | Unknown ticker (404) |
-| `ValidationError` | Bad params (422) |
+| `ValidationError` | Bad params (422) or malformed `base_url` |
 | `RateLimitError` | 429 |
 | `APIError` | Other HTTP / network failures |
+
+Details: [`docs/api/errors.md`](docs/api/errors.md).
+
+## Tests
+
+```bash
+uv pip install -e ".[dev]"
+pytest
+```
 
 ## Publish to PyPI
 

@@ -21,6 +21,52 @@ DEFAULT_BASE_URL = "https://api.thereasoningroom.com"
 Direction = Literal["back", "forward"]
 
 
+def _normalize_base_url(base_url: str) -> str:
+    """Return an API origin (scheme + host[+port]); reject path-bearing URLs.
+
+    Endpoint paths like ``/api/market/eod/AAPL`` belong on method calls, not
+    ``base_url``. Passing them produces doubled URLs and confusing 401s.
+    """
+    raw = base_url.strip()
+    if not raw:
+        raise ValidationError("Malformed base_url: empty string")
+
+    try:
+        parsed = httpx.URL(raw)
+    except Exception as exc:
+        raise ValidationError(f"Malformed base_url: {raw!r}") from exc
+
+    if parsed.scheme not in ("http", "https"):
+        raise ValidationError(
+            f"Malformed base_url: expected http(s) origin, got {raw!r}"
+        )
+    if not parsed.host:
+        raise ValidationError(f"Malformed base_url: missing host in {raw!r}")
+    if parsed.username or parsed.password:
+        raise ValidationError(
+            f"Malformed base_url: credentials are not allowed in {raw!r}"
+        )
+    if parsed.query or parsed.fragment:
+        raise ValidationError(
+            "Malformed base_url: query/fragment not allowed — "
+            "pass only the API origin "
+            f"(e.g. {DEFAULT_BASE_URL!r}), got {raw!r}"
+        )
+
+    path = parsed.path or ""
+    if path not in ("", "/"):
+        raise ValidationError(
+            "Malformed base_url: path not allowed — pass only the API origin "
+            f"(e.g. {DEFAULT_BASE_URL!r}), not an endpoint path. Got {raw!r}"
+        )
+
+    # Rebuild so trailing slash / odd parsing never leaks into request joins.
+    port = parsed.port
+    if port is None:
+        return f"{parsed.scheme}://{parsed.host}"
+    return f"{parsed.scheme}://{parsed.host}:{port}"
+
+
 class Client:
     """Synchronous client authenticated with a ``rr_live_`` API key.
 
@@ -30,8 +76,9 @@ class Client:
         User API key from Settings → Developer. Falls back to ``PALIB_API_KEY``
         or ``RR_API_KEY`` environment variables when omitted.
     base_url:
-        API origin (no trailing slash). Defaults to production; use
-        ``http://localhost:8000`` for local. Override with ``PALIB_BASE_URL``.
+        API origin only (scheme + host[+port], no path). Defaults to
+        production; use ``http://localhost:8000`` for local. Override with
+        ``PALIB_BASE_URL``.
     timeout:
         Request timeout in seconds.
     """
@@ -58,11 +105,11 @@ class Client:
             # Allow non-prefixed keys for future formats, but warn via message on 401.
             pass
 
-        origin = (
+        origin = _normalize_base_url(
             base_url
             or os.environ.get("PALIB_BASE_URL")
             or DEFAULT_BASE_URL
-        ).rstrip("/")
+        )
 
         self.base_url = origin
         self._client = httpx.Client(
@@ -70,7 +117,7 @@ class Client:
             headers={
                 "Authorization": f"Bearer {key}",
                 "Accept": "application/json",
-                "User-Agent": "palib/0.1.0",
+                "User-Agent": "palib/0.2.0",
             },
             timeout=timeout,
             transport=transport,

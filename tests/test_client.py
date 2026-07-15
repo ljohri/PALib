@@ -6,8 +6,8 @@ import httpx
 import pytest
 import respx
 
-from palib import AuthenticationError, Client, NotFoundError
-from palib.errors import ValidationError
+from palib import AuthenticationError, Client, NotFoundError, RateLimitError
+from palib.errors import APIError, ValidationError
 
 
 BASE = "https://api.thereasoningroom.com"
@@ -23,6 +23,30 @@ def test_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("RR_API_KEY", raising=False)
     with pytest.raises(AuthenticationError):
         Client(api_key=None)
+
+
+def test_rejects_base_url_with_endpoint_path() -> None:
+    with pytest.raises(ValidationError, match="Malformed base_url"):
+        Client(
+            api_key="rr_live_testkey",
+            base_url=f"{BASE}/api/market/eod/AAPL",
+        )
+
+
+def test_rejects_base_url_with_query() -> None:
+    with pytest.raises(ValidationError, match="query/fragment"):
+        Client(api_key="rr_live_testkey", base_url=f"{BASE}?x=1")
+
+
+def test_rejects_base_url_with_credentials() -> None:
+    with pytest.raises(ValidationError, match="credentials"):
+        Client(api_key="rr_live_testkey", base_url="https://user:pass@api.thereasoningroom.com")
+
+
+def test_accepts_base_url_with_trailing_slash() -> None:
+    client = Client(api_key="rr_live_testkey", base_url=f"{BASE}/")
+    assert client.base_url == BASE
+    client.close()
 
 
 @respx.mock
@@ -154,6 +178,46 @@ def test_auth_error(client: Client) -> None:
     )
     with pytest.raises(AuthenticationError):
         client.list_universe()
+
+
+@respx.mock
+def test_forbidden_error(client: Client) -> None:
+    respx.get(f"{BASE}/api/market/universe").mock(
+        return_value=httpx.Response(403, json={"detail": "Forbidden"})
+    )
+    with pytest.raises(AuthenticationError) as exc:
+        client.list_universe()
+    assert exc.value.status_code == 403
+
+
+@respx.mock
+def test_validation_http_422(client: Client) -> None:
+    respx.get(f"{BASE}/api/market/eod/AAPL").mock(
+        return_value=httpx.Response(422, json={"detail": [{"msg": "invalid days"}]})
+    )
+    with pytest.raises(ValidationError) as exc:
+        client.get_eod("AAPL", days=0)
+    assert exc.value.status_code == 422
+
+
+@respx.mock
+def test_rate_limit_error(client: Client) -> None:
+    respx.get(f"{BASE}/api/market/universe").mock(
+        return_value=httpx.Response(429, json={"detail": "Rate limited"})
+    )
+    with pytest.raises(RateLimitError) as exc:
+        client.list_universe()
+    assert exc.value.status_code == 429
+
+
+@respx.mock
+def test_server_error(client: Client) -> None:
+    respx.get(f"{BASE}/api/market/universe").mock(
+        return_value=httpx.Response(500, json={"detail": "internal"})
+    )
+    with pytest.raises(APIError) as exc:
+        client.list_universe()
+    assert exc.value.status_code == 500
 
 
 def test_empty_symbol(client: Client) -> None:
